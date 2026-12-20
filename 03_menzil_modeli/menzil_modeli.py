@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-EOIR Faydali Yuk - Menzil Performans Modeli (Gun 3)
+EOIR Faydali Yuk - Menzil Performans Modeli (Gun 3, Gun 5'te Zemax MTF baglantisi eklendi)
 ====================================================
 Amac: SYS-010 ... SYS-013 (tespit / tanima / teshis menzili) gereksinimlerinin
 karsilanip karsilanmadigini hesapla ve SYS-050 (stabilizasyon) icin sayisal
@@ -39,7 +39,12 @@ OPTIK = {
     "aberasyon_sigma_px": 0.30 # Optik aberasyonun esdeger bulaniklik sigmasi [piksel]
                                # GECICI DEGER: 5. gun Zemax MTF'i ile degistirilecek
 }
-TITRESIM_urad = 30.0           # Gorus hatti titresimi, RMS [urad] (SYS-050 icin taranacak)
+TITRESIM_urad = 30.0
+# Gun 5: Zemax'tan gelen gercek optik MTF (kirinim + aberasyon birlikte).
+# Dosya varsa, gecici 'aberasyon_sigma_px' yerine bu kullanilir.
+ZEMAX_MTF_DOSYASI = "zemax_mtf.csv"
+ZEMAX_AKTIF_SUTUN = "mtf_20C"      # hangi sicaklik sutunu kullaniliyor (analizde degistirilir)
+_ZEMAX = None                       # dosya okununca doldurulur           # Gorus hatti titresimi, RMS [urad] (SYS-050 icin taranacak)
 
 ATMOSFER = {
     "sigma_per_km": 0.20,      # LWIR sonum katsayisi [1/km]. Orta enlem, ~10 km gorus,
@@ -93,14 +98,50 @@ def mtf_dedektor(xi, ifov):
     return np.abs(np.sinc(xi * ifov))
 
 
+def zemax_oku(yol):
+    """Zemax MTF tablosunu oku: frekans [cizgi/mm, goruntu uzayi] ; sicaklik sutunlari."""
+    satirlar = [l.strip() for l in open(yol, encoding="utf-8-sig") if l.strip()]
+    ayrac = ";" if ";" in satirlar[0] else ("\t" if "\t" in satirlar[0] else ",")
+    basliklar = [b.strip() for b in satirlar[0].split(ayrac)]
+    if ayrac == ",":                     # Ingilizce Excel: ondalik nokta
+        veri = np.array([[float(x) for x in l.split(ayrac)] for l in satirlar[1:]])
+    else:                                # Turkce Excel: ondalik virgul olabilir
+        veri = np.array([[float(x.replace(",", ".")) for x in l.split(ayrac)] for l in satirlar[1:]])
+    return {b: veri[:, i] for i, b in enumerate(basliklar)}
+
+
+def mtf_optik_zemax(xi, f_mm):
+    """
+    Nesne uzayi frekansini [cevrim/mrad] goruntu uzayina [cizgi/mm] cevir ve
+    Zemax tablosundan ara degerle (interpolasyon) MTF al.
+    Donusum: nu [cizgi/mm] = xi [cevrim/mrad] * 1000 / f [mm]
+    """
+    nu = np.asarray(xi) * 1000.0 / f_mm
+    tablo_nu = _ZEMAX["frekans_cizgi_mm"]
+    tablo_m = _ZEMAX[ZEMAX_AKTIF_SUTUN]
+    # tablonun disina (Nyquist ustu) cikilirsa son degeri kullanma, 0'a dogru dogrusal in
+    m = np.interp(nu, tablo_nu, tablo_m, right=np.nan)
+    disari = np.isnan(m)
+    if np.any(disari):
+        nu_son, m_son = tablo_nu[-1], tablo_m[-1]
+        m = np.where(disari, np.maximum(m_son * (1 - (nu - nu_son) / nu_son), 0), m)
+    return m
+
+
 def mtf_sistem(xi, f_mm, titresim_urad, opt=OPTIK, det=DEDEKTOR, parcalar=False):
     ifov = ifov_mrad(f_mm, det["piksel_um"])
-    m_k = mtf_kirinim(xi, f_mm, opt["F_sayisi"], opt["lambda_um"])
-    m_a = mtf_gauss(xi, opt["aberasyon_sigma_px"] * ifov)
+    if _ZEMAX is not None:
+        m_k = mtf_optik_zemax(xi, f_mm)                 # Zemax: kirinim+aberasyon birlikte
+        m_a = np.ones_like(np.asarray(xi, float))
+    else:
+        m_k = mtf_kirinim(xi, f_mm, opt["F_sayisi"], opt["lambda_um"])
+        m_a = mtf_gauss(xi, opt["aberasyon_sigma_px"] * ifov)
     m_d = mtf_dedektor(xi, ifov)
     m_t = mtf_gauss(xi, titresim_urad * 1e-3)       # urad -> mrad
     toplam = m_k * m_a * m_d * m_t
     if parcalar:
+        if _ZEMAX is not None:
+            return toplam, {"Optik (Zemax, " + ZEMAX_AKTIF_SUTUN + ")": m_k, "Dedektor": m_d, "Titresim": m_t}
         return toplam, {"Kirinim": m_k, "Aberasyon": m_a, "Dedektor": m_d, "Titresim": m_t}
     return toplam
 
@@ -400,10 +441,57 @@ def analiz_duyarlilik(cikti):
         print(f"  {ad:<16}: {a:+6.1f}% / {b:+6.1f}%")
 
 
+def analiz_sicaklik_dogrulama(cikti):
+    """
+    Gun 5: Her sicaklik icin Zemax MTF'i ile tum gereksinimleri yeniden kontrol et.
+    SYS-020 (-20..+50 C'de odak ayari olmadan SYS-010..013) bu tabloyla dogrulanir.
+    """
+    global ZEMAX_AKTIF_SUTUN
+    sutunlar = [b for b in _ZEMAX if b.startswith("mtf_")]
+    f, j = OPTIK["f_mm"], TITRESIM_urad
+    print("-" * 66)
+    print("SICAKLIK DOGRULAMASI (Zemax MTF ile) - SYS-020")
+    print(f"{'Sicaklik':<13}{'ID':<9}{'Hesap':>8}{'Geo.marj':>9}{'Sic.marj':>9}  Sonuc")
+    satirlar, tum_ok = [], True
+    for sut in sutunlar:
+        ZEMAX_AKTIF_SUTUN = sut
+        for (hedef, gorev), (rid, R_ist) in GEREKSINIMLER.items():
+            R = menzil_hesapla(hedef, gorev, f, j)
+            G, T = marjlar(hedef, gorev, R_ist, f, j)
+            ok = G >= 1 and T >= 1
+            tum_ok &= ok
+            print(f"{sut:<13}{rid:<9}{R:>6.2f}km{G:>9.2f}{T:>9.2f}  {'KARSILIYOR' if ok else 'KARSILAMIYOR'}")
+            satirlar.append((sut, rid, round(R, 3), round(G, 2), round(T, 2), "KARSILIYOR" if ok else "KARSILAMIYOR"))
+    ZEMAX_AKTIF_SUTUN = "mtf_20C" if "mtf_20C" in _ZEMAX else sutunlar[0]
+    with open(os.path.join(cikti, "sicaklik_dogrulama.csv"), "w", encoding="utf-8-sig") as fh:
+        fh.write("Sicaklik;ID;Hesaplanan_km;Geometrik_marj;Sicaklik_marji;Sonuc\n")
+        for r in satirlar:
+            fh.write(";".join(str(x) for x in r) + "\n")
+    # grafik: her sicaklikta optik MTF + en kotu sicaklik marji
+    nu = np.linspace(0, 45, 200)
+    plt.figure(figsize=(8, 5))
+    for sut in sutunlar:
+        plt.plot(_ZEMAX["frekans_cizgi_mm"], _ZEMAX[sut], "o-", label=sut)
+    plt.axvline(1 / (2 * DEDEKTOR["piksel_um"] * 1e-3), color="r", ls=":", label="Nyquist 41.7 c/mm")
+    plt.axhline(0.25, color="gray", ls="--", label="Hedef (uclarda) 0.25")
+    plt.xlabel("Goruntu uzayi frekansi [cizgi/mm]"); plt.ylabel("Optik MTF (en kotu alan)")
+    plt.title("Zemax optik MTF - sicakliga gore"); plt.grid(alpha=.3); plt.legend()
+    plt.tight_layout(); plt.savefig(os.path.join(cikti, "07_Zemax_MTF_Sicaklik.png"), dpi=150)
+    plt.close()
+    print(f"  SYS-020 sonucu: {'KARSILANIYOR' if tum_ok else 'KARSILANMIYOR - hangi satir oldugunu tabloda gor'}")
+
+
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
-    cikti = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sonuclar")
+    klasor = os.path.dirname(os.path.abspath(__file__))
+    cikti = os.path.join(klasor, "sonuclar")
     os.makedirs(cikti, exist_ok=True)
+    zyol = os.path.join(klasor, ZEMAX_MTF_DOSYASI)
+    if os.path.exists(zyol):
+        _ZEMAX = zemax_oku(zyol)
+        print(f"Zemax MTF dosyasi bulundu: {ZEMAX_MTF_DOSYASI} -> gercek optik MTF kullaniliyor")
+    else:
+        print("Zemax MTF dosyasi yok -> gecici aberasyon varsayimi (0.30 piksel) kullaniliyor")
     analiz_temel(cikti)
     grafik_mtf(cikti)
     grafik_mrtd(cikti)
@@ -411,5 +499,7 @@ if __name__ == "__main__":
     analiz_odak_taramasi(cikti)
     analiz_titresim(cikti)
     analiz_duyarlilik(cikti)
+    if _ZEMAX is not None:
+        analiz_sicaklik_dogrulama(cikti)
     print("=" * 66)
     print(f"Grafikler ve tablo kaydedildi: {cikti}")
