@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-EOIR Faydali Yuk - Menzil Performans Modeli (Gun 3, Gun 5'te Zemax MTF baglantisi eklendi)
+EOIR Faydali Yuk - Menzil Performans Modeli 
 ====================================================
 Amac: SYS-010 ... SYS-013 (tespit / tanima / teshis menzili) gereksinimlerinin
 karsilanip karsilanmadigini hesapla ve SYS-050 (stabilizasyon) icin sayisal
 bir turetilmis gereksinim cikar.
 
-Yontem (savunma sanayiinde kullanilan klasik zincir):
+
   1) Sistem MTF'i = Optik (kirinim + aberasyon) x Dedektor x Titresim
   2) MRTD(f)   = sistemin her uzaysal frekansta gorebildigi en kucuk sicaklik farki
   3) Hedefin goruntudeki sicaklik farki atmosferde azalir: dT(R) = dT0 * exp(-sigma*R)
@@ -14,8 +14,7 @@ Yontem (savunma sanayiinde kullanilan klasik zincir):
   5) Hedef uzerindeki cevrim sayisi N = f * (kritik boyut / R)
   6) Johnson kriteri + TTPF egrisi -> tespit/tanima/teshis olasiligi
 
-Kullanim:  python menzil_modeli.py
-Ciktilar:  sonuclar/ klasorune grafikler (PNG) ve tablo (CSV)
+
 """
 
 import os
@@ -23,6 +22,13 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")          # pencere acmadan dosyaya cizer
 import matplotlib.pyplot as plt
+
+
+def tr(x):
+    """Turkce Excel icin: ondalik ayirici virgul (yoksa Excel '20.51'i tarih sanar)."""
+    if isinstance(x, (float, np.floating)):
+        return f"{x:.3f}".rstrip("0").rstrip(".").replace(".", ",") if x != int(x) else str(int(x))
+    return str(x)
 
 # ---------------------------------------------------------------------------
 # 1. GIRDILER  (her sayinin kaynagi yaninda yazili)
@@ -254,7 +260,7 @@ def analiz_temel(cikti):
     with open(os.path.join(cikti, "menzil_sonuclari.csv"), "w", encoding="utf-8-sig") as fh:
         fh.write("ID;Hedef;Gorev;Istenen_km;Hesaplanan_km;Geometrik_marj;Sicaklik_marji;Darbogaz;Sonuc\n")
         for s in satirlar:
-            fh.write(";".join(str(x) for x in s) + "\n")
+            fh.write(";".join(tr(x) for x in s) + "\n")
 
 
 def grafik_mtf(cikti):
@@ -466,7 +472,7 @@ def analiz_sicaklik_dogrulama(cikti):
     with open(os.path.join(cikti, "sicaklik_dogrulama.csv"), "w", encoding="utf-8-sig") as fh:
         fh.write("Sicaklik;ID;Hesaplanan_km;Geometrik_marj;Sicaklik_marji;Sonuc\n")
         for r in satirlar:
-            fh.write(";".join(str(x) for x in r) + "\n")
+            fh.write(";".join(tr(x) for x in r) + "\n")
     # grafik: her sicaklikta optik MTF + en kotu sicaklik marji
     nu = np.linspace(0, 45, 200)
     plt.figure(figsize=(8, 5))
