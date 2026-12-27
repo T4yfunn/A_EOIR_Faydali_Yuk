@@ -1,21 +1,3 @@
-# -*- coding: utf-8 -*-
-"""
-EOIR Faydali Yuk - Menzil Performans Modeli 
-====================================================
-Amac: SYS-010 ... SYS-013 (tespit / tanima / teshis menzili) gereksinimlerinin
-karsilanip karsilanmadigini hesapla ve SYS-050 (stabilizasyon) icin sayisal
-bir turetilmis gereksinim cikar.
-
-
-  1) Sistem MTF'i = Optik (kirinim + aberasyon) x Dedektor x Titresim
-  2) MRTD(f)   = sistemin her uzaysal frekansta gorebildigi en kucuk sicaklik farki
-  3) Hedefin goruntudeki sicaklik farki atmosferde azalir: dT(R) = dT0 * exp(-sigma*R)
-  4) dT(R) = MRTD(f) denkleminin cozumu -> o menzilde cozulebilen en yuksek frekans
-  5) Hedef uzerindeki cevrim sayisi N = f * (kritik boyut / R)
-  6) Johnson kriteri + TTPF egrisi -> tespit/tanima/teshis olasiligi
-
-
-"""
 
 import os
 import numpy as np
