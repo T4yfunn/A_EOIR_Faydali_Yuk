@@ -1,0 +1,8 @@
+# Capella/Eclipse yerel calisma alani
+.metadata/
+# Python onbellegi
+__pycache__/
+# Acik Office dosyalari
+~$*
+# Kodun her calismada yeniden urettigi ciktilar
+03_menzil_modeli/sonuclar/

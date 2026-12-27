@@ -439,7 +439,10 @@
         <ownedSystemComponents xsi:type="org.polarsys.capella.core.data.ctx:SystemComponent"
             id="4e38c557-e988-4f8b-899a-f615ceb43850" name="iha platformu" actor="true">
           <ownedFunctionalAllocation xsi:type="org.polarsys.capella.core.data.fa:ComponentFunctionalAllocation"
-              id="5964fb5c-da9f-4c50-916b-4a102954acb3" targetElement="#3b496a11-0702-4a39-b061-28625acf6620"
+              id="8e78467d-6712-4bdb-974e-55204e4571ea" targetElement="#b40f9fba-0a78-4815-a1f9-0e0e65b73fe0"
+              sourceElement="#4e38c557-e988-4f8b-899a-f615ceb43850"/>
+          <ownedFunctionalAllocation xsi:type="org.polarsys.capella.core.data.fa:ComponentFunctionalAllocation"
+              id="a117417d-4fc1-4aeb-9eb3-59f8420bdb8e" targetElement="#6fecf06e-c091-425f-89f9-355e68da3fb5"
               sourceElement="#4e38c557-e988-4f8b-899a-f615ceb43850"/>
           <ownedFeatures xsi:type="org.polarsys.capella.core.data.fa:ComponentPort"
               id="093ba4c6-a889-4c70-a500-1293894806f4" name="CP 1" orientation="OUT"
@@ -449,10 +452,7 @@
             id="a6ffe46a-1eb4-4e0f-b35b-e3cbbd9ce94e" name="yer kontrol istasyonu"
             actor="true">
           <ownedFunctionalAllocation xsi:type="org.polarsys.capella.core.data.fa:ComponentFunctionalAllocation"
-              id="8e78467d-6712-4bdb-974e-55204e4571ea" targetElement="#b40f9fba-0a78-4815-a1f9-0e0e65b73fe0"
-              sourceElement="#a6ffe46a-1eb4-4e0f-b35b-e3cbbd9ce94e"/>
-          <ownedFunctionalAllocation xsi:type="org.polarsys.capella.core.data.fa:ComponentFunctionalAllocation"
-              id="a117417d-4fc1-4aeb-9eb3-59f8420bdb8e" targetElement="#6fecf06e-c091-425f-89f9-355e68da3fb5"
+              id="5964fb5c-da9f-4c50-916b-4a102954acb3" targetElement="#3b496a11-0702-4a39-b061-28625acf6620"
               sourceElement="#a6ffe46a-1eb4-4e0f-b35b-e3cbbd9ce94e"/>
           <ownedFeatures xsi:type="org.polarsys.capella.core.data.fa:ComponentPort"
               id="a02407e4-e85a-4aef-811f-1c15db8a3bb4" name="CP 1" orientation="IN"
